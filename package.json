@@ -1,0 +1,12 @@
+{
+  "name": "xg-model-infrastructure",
+  "private": true,
+  "scripts": {
+    "cdk": "cdk",
+    "synth": "cdk synth",
+    "deploy": "cdk deploy"
+  },
+  "devDependencies": {
+    "aws-cdk": "2.1151.0"
+  }
+}

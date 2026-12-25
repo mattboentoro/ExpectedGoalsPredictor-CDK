@@ -1,0 +1,10 @@
+{
+  "x": 80.8,
+  "y": 51.6,
+  "period": "SecondHalf",
+  "bodyPart": "LeftFoot",
+  "playType": "RegularPlay",
+  "technique": [],
+  "chance": [],
+  "buildUp": ["Assisted", "IndividualPlay"]
+}

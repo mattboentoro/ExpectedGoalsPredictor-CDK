@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!requirements.txt
+!lambda_src
+!lambda_src/*.py
+!data
+!data/xg_model.csv
