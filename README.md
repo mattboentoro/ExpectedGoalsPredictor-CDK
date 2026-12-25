@@ -182,6 +182,9 @@ original flags.
 `FastBreak` belongs in `chance`, so it can be combined with a `playType`
 such as `RegularPlay` and other chance flags.
 
+When `chance` includes `OneOnOne`, `BigChance` is also set to `true`, preserving
+other supplied chance flags. `FastBreak` alone does not imply `BigChance`.
+
 `"playType": "Penalty"` sets `BigChance` to `true`, even if `chance` is omitted,
 `null`, or empty, while preserving other supplied chance flags. It also
 normalizes `x` and `y` to `(88.5, 50.0)`, the position used by all penalty shots

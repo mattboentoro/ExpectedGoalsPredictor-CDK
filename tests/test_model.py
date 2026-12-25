@@ -142,6 +142,27 @@ def test_fast_break_combines_with_play_type_and_other_chances():
     assert (normalized["x"], normalized["y"]) == (80.8, 51.6)
 
 
+@pytest.mark.parametrize(
+    "chance,expected_big_chance,expected_one_on_one",
+    [
+        (["OneOnOne"], True, True),
+        (["OneOnOne", "FastBreak"], True, True),
+        (["FastBreak"], False, False),
+        (["BigChance"], True, False),
+    ],
+)
+def test_one_on_one_implies_big_chance(
+    chance, expected_big_chance, expected_one_on_one
+):
+    normalized = model.validate_shot(
+        {"x": 90, "y": 50, "period": "FirstHalf", "chance": chance}
+    )
+    assert normalized["BigChance"] is expected_big_chance
+    assert normalized["OneOnOne"] is expected_one_on_one
+    assert normalized["FastBreak"] is ("FastBreak" in chance)
+    assert (normalized["x"], normalized["y"]) == (90.0, 50.0)
+
+
 @pytest.mark.parametrize("x,y", [(80.8, 51.6), (0, 100)])
 def test_penalties_use_csv_defaults(x, y, trained_model, monkeypatch):
     monkeypatch.setattr(model, "get_model", lambda: trained_model)

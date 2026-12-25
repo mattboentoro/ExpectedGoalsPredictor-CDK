@@ -119,8 +119,10 @@ def validate_shot(shot: object) -> dict:
     if normalized["ThrowinSetPiece"]:
         normalized["SetPiece"] = True
 
-    if normalized["Penalty"]:
+    if normalized["Penalty"] or normalized["OneOnOne"]:
         normalized["BigChance"] = True
+
+    if normalized["Penalty"]:
         normalized["x"], normalized["y"] = PENALTY_SPOT
 
     return normalized
