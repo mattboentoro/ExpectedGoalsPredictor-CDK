@@ -20,7 +20,9 @@ def test_cold_start_training_is_reused_for_warm_requests(trained_model, monkeypa
         assert first == second
         assert first["statusCode"] == 200
         assert first["headers"]["Content-Type"] == "application/json"
-        assert 0 <= json.loads(first["body"])["goal_probability"] <= 1
+        body = json.loads(first["body"])
+        assert set(body) == {"goalProbability"}
+        assert 0 <= body["goalProbability"] <= 1
         train.assert_called_once_with()
     finally:
         model.get_model.cache_clear()

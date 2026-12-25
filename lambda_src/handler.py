@@ -39,7 +39,7 @@ def lambda_handler(event: dict, context: object) -> dict:
             raise InvalidShot("The request body must contain valid JSON.") from error
 
         probability = predict_goal_probability(shot)
-        return _response(200, {"goal_probability": probability})
+        return _response(200, {"goalProbability": probability})
     except InvalidShot as error:
         return _response(400, {"error": str(error)})
     except Exception:
