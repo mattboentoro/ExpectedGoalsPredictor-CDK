@@ -167,8 +167,9 @@ enum values retain the notebook's casing. Names and choices are case-sensitive.
 | `chance` | List of strings | `BigChance`, `OneOnOne`, `FastBreak` |
 | `buildUp` | List of strings | `Assisted`, `IndividualPlay`, `KeyPass` |
 
-All five groups are optional. Omitted or `null` groups leave their flags false;
-empty lists do the same. List groups allow overlapping features, such as
+All five groups are optional. Omitted or `null` groups and empty lists leave
+flags false unless a normalization rule below enables an implied flag.
+List groups allow overlapping features, such as
 `"technique": ["FirstTouch", "Volley"]` or
 `"chance": ["BigChance", "OneOnOne"]`. Each listed choice sets its named flag.
 `"playType": "DirectCorner"` sets both `DirectCorner` and `FromCorner`, matching
@@ -181,10 +182,12 @@ original flags.
 `FastBreak` belongs in `chance`, so it can be combined with a `playType`
 such as `RegularPlay` and other chance flags.
 
-`"playType": "Penalty"` normalizes `x` and `y` to `(88.5, 50.0)`, the position
-used by all penalty shots in the bundled CSV. Both coordinates remain required
-and must be valid numbers in the range 0-100 before normalization. Other play
-types retain the supplied coordinates.
+`"playType": "Penalty"` sets `BigChance` to `true`, even if `chance` is omitted,
+`null`, or empty, while preserving other supplied chance flags. It also
+normalizes `x` and `y` to `(88.5, 50.0)`, the position used by all penalty shots
+in the bundled CSV. Both coordinates remain required and must be valid numbers
+in the range 0-100 before normalization. Other play types retain the supplied
+coordinates.
 
 Only the lower-camelCase grouped format is accepted. Old flat flags such as `"LeftFoot": true`
 are rejected, including when mixed with grouped fields. Do not send `is_goal`,

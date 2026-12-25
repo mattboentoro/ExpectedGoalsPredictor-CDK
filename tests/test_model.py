@@ -143,13 +143,38 @@ def test_fast_break_combines_with_play_type_and_other_chances():
 
 
 @pytest.mark.parametrize("x,y", [(80.8, 51.6), (0, 100)])
-def test_penalties_use_csv_coordinates(x, y, trained_model, monkeypatch):
+def test_penalties_use_csv_defaults(x, y, trained_model, monkeypatch):
     monkeypatch.setattr(model, "get_model", lambda: trained_model)
     shot = {"x": x, "y": y, "period": "FirstHalf", "playType": "Penalty"}
     normalized = model.validate_shot(shot)
     assert (normalized["x"], normalized["y"]) == (88.5, 50.0)
-    expected = model.predict_goal_probability({**shot, "x": 88.5, "y": 50.0})
+    expected = model.predict_goal_probability(
+        {**shot, "x": 88.5, "y": 50.0, "chance": ["BigChance"]}
+    )
     assert model.predict_goal_probability(shot) == expected
+
+
+@pytest.mark.parametrize(
+    "chance_fields,expected_one_on_one",
+    [
+        ({}, False),
+        ({"chance": None}, False),
+        ({"chance": []}, False),
+        ({"chance": ["OneOnOne"]}, True),
+    ],
+)
+def test_penalties_imply_big_chance(chance_fields, expected_one_on_one):
+    normalized = model.validate_shot(
+        {
+            "x": 88.5,
+            "y": 50.0,
+            "period": "FirstHalf",
+            "playType": "Penalty",
+            **chance_fields,
+        }
+    )
+    assert normalized["BigChance"] is True
+    assert normalized["OneOnOne"] is expected_one_on_one
 
 
 def test_optional_groups_use_notebook_zero_fill(trained_model, monkeypatch):
@@ -192,6 +217,7 @@ def test_optional_groups_use_notebook_zero_fill(trained_model, monkeypatch):
         {"technique": ["BicycleKick"]},
         {"technique": [None]},
         {"chance": ["Volley"]},
+        {"playType": "Penalty", "chance": ["Volley"]},
         {"buildUp": {"Assisted": True}},
         {"BuildUp": ["Assisted"]},
         {"Head": True},
