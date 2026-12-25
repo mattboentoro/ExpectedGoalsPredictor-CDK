@@ -162,9 +162,9 @@ enum values retain the notebook's casing. Names and choices are case-sensitive.
 | Field | Input | Allowed choices |
 | --- | --- | --- |
 | `bodyPart` | One string | `LeftFoot`, `RightFoot`, `Head`, `OtherBodyPart` |
-| `playType` | One string | `RegularPlay`, `FromCorner`, `DirectCorner`, `SetPiece`, `DirectFreekick`, `ThrowinSetPiece`, `Penalty`, `FastBreak` |
+| `playType` | One string | `RegularPlay`, `FromCorner`, `DirectCorner`, `SetPiece`, `DirectFreekick`, `ThrowinSetPiece`, `Penalty` |
 | `technique` | List of strings | `FirstTouch`, `Volley` |
-| `chance` | List of strings | `BigChance`, `OneOnOne` |
+| `chance` | List of strings | `BigChance`, `OneOnOne`, `FastBreak` |
 | `buildUp` | List of strings | `Assisted`, `IndividualPlay`, `KeyPass` |
 
 All five groups are optional. Omitted or `null` groups leave their flags false;
@@ -173,6 +173,18 @@ empty lists do the same. List groups allow overlapping features, such as
 `"chance": ["BigChance", "OneOnOne"]`. Each listed choice sets its named flag.
 `"playType": "DirectCorner"` sets both `DirectCorner` and `FromCorner`, matching
 how direct corners are recorded in the training data.
+
+`"playType": "ThrowinSetPiece"` sets both `ThrowinSetPiece` and `SetPiece` to
+`true`. This applies to request normalization; training retains the CSV's
+original flags.
+
+`FastBreak` belongs in `chance`, so it can be combined with a `playType`
+such as `RegularPlay` and other chance flags.
+
+`"playType": "Penalty"` normalizes `x` and `y` to `(88.5, 50.0)`, the position
+used by all penalty shots in the bundled CSV. Both coordinates remain required
+and must be valid numbers in the range 0-100 before normalization. Other play
+types retain the supplied coordinates.
 
 Only the lower-camelCase grouped format is accepted. Old flat flags such as `"LeftFoot": true`
 are rejected, including when mixed with grouped fields. Do not send `is_goal`,

@@ -17,6 +17,7 @@ logger.setLevel(logging.INFO)
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "xg_model.csv"
 PERIODS = ("FirstHalf", "SecondHalf")
+PENALTY_SPOT = (88.5, 50.0)
 SHOT_FLAGS = (
     "Assisted",
     "IndividualPlay",
@@ -49,12 +50,11 @@ SINGLE_CHOICE_GROUPS = {
         "DirectFreekick",
         "ThrowinSetPiece",
         "Penalty",
-        "FastBreak",
     ),
 }
 MULTI_CHOICE_GROUPS = {
     "technique": ("FirstTouch", "Volley"),
-    "chance": ("BigChance", "OneOnOne"),
+    "chance": ("BigChance", "OneOnOne", "FastBreak"),
     "buildUp": ("Assisted", "IndividualPlay", "KeyPass"),
 }
 REQUEST_FIELDS = ("x", "y", "period", *SINGLE_CHOICE_GROUPS, *MULTI_CHOICE_GROUPS)
@@ -115,6 +115,12 @@ def validate_shot(shot: object) -> dict:
     # The notebook's data marks direct corners with both corner flags.
     if normalized["DirectCorner"]:
         normalized["FromCorner"] = True
+
+    if normalized["ThrowinSetPiece"]:
+        normalized["SetPiece"] = True
+
+    if normalized["Penalty"]:
+        normalized["x"], normalized["y"] = PENALTY_SPOT
 
     return normalized
 

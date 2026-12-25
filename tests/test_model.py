@@ -22,13 +22,12 @@ def grouped_shot(row):
             "DirectFreekick",
             "ThrowinSetPiece",
             "Penalty",
-            "FastBreak",
         ),
     }.items():
         shot[group] = next((choice for choice in choices if raw[choice]), None)
     for group, choices in {
         "technique": ("FirstTouch", "Volley"),
-        "chance": ("BigChance", "OneOnOne"),
+        "chance": ("BigChance", "OneOnOne", "FastBreak"),
         "buildUp": ("Assisted", "IndividualPlay", "KeyPass"),
     }.items():
         shot[group] = [choice for choice in choices if raw[choice]]
@@ -73,7 +72,7 @@ def test_training_features_match_notebook(notebook_reference):
     assert len(features) == len(raw) - raw["OwnGoal"].eq(True).sum()
 
 
-def test_grouped_inputs_preserve_every_training_row(notebook_reference):
+def test_grouped_inputs_match_expected_normalized_features(notebook_reference):
     raw = pd.read_csv(model.DATA_PATH)
     usable = raw.loc[raw["OwnGoal"].ne(True)]
     normalized = pd.DataFrame(
@@ -81,13 +80,19 @@ def test_grouped_inputs_preserve_every_training_row(notebook_reference):
         index=usable.index,
     )
     expected_features, _, _ = notebook_reference
+    expected_features = expected_features.copy()
+    expected_features.loc[expected_features["ThrowinSetPiece"], "SetPiece"] = True
     pd.testing.assert_frame_equal(
         model.build_features(normalized), expected_features, check_dtype=False
     )
 
 
-def test_predictions_match_notebook(trained_model, notebook_reference, monkeypatch):
+def test_predictions_match_normalized_reference(
+    trained_model, notebook_reference, monkeypatch
+):
     expected_features, _, reference = notebook_reference
+    expected_features = expected_features.copy()
+    expected_features.loc[expected_features["ThrowinSetPiece"], "SetPiece"] = True
     monkeypatch.setattr(model, "get_model", lambda: trained_model)
     np.testing.assert_allclose(trained_model.coef_, reference.coef_, rtol=1e-12, atol=1e-12)
     raw = pd.read_csv(model.DATA_PATH)
@@ -97,12 +102,54 @@ def test_predictions_match_notebook(trained_model, notebook_reference, monkeypat
             usable.groupby("period").head(3),
             usable.loc[usable["DirectCorner"].eq(True)].head(1),
             usable.loc[usable["DirectFreekick"].eq(True)].head(1),
+            usable.loc[usable["FastBreak"].eq(True)].head(1),
+            usable.loc[usable["Penalty"].eq(True)].head(1),
+            usable.loc[usable["ThrowinSetPiece"].eq(True)].head(1),
         ]
     )
     for index, row in samples.iterrows():
         shot = grouped_shot(row)
         expected = reference.predict_proba(expected_features.loc[[index]])[0, 1]
         assert model.predict_goal_probability(shot) == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    "play_type,expected_throwin",
+    [("ThrowinSetPiece", True), ("SetPiece", False)],
+)
+def test_throwin_implies_set_piece_but_not_the_reverse(play_type, expected_throwin):
+    normalized = model.validate_shot(
+        {"x": 90, "y": 50, "period": "FirstHalf", "playType": play_type}
+    )
+    assert normalized["SetPiece"] is True
+    assert normalized["ThrowinSetPiece"] is expected_throwin
+
+
+def test_fast_break_combines_with_play_type_and_other_chances():
+    normalized = model.validate_shot(
+        {
+            "x": 80.8,
+            "y": 51.6,
+            "period": "SecondHalf",
+            "playType": "RegularPlay",
+            "chance": ["FastBreak", "BigChance", "OneOnOne"],
+        }
+    )
+    assert all(
+        normalized[flag]
+        for flag in ("RegularPlay", "FastBreak", "BigChance", "OneOnOne")
+    )
+    assert (normalized["x"], normalized["y"]) == (80.8, 51.6)
+
+
+@pytest.mark.parametrize("x,y", [(80.8, 51.6), (0, 100)])
+def test_penalties_use_csv_coordinates(x, y, trained_model, monkeypatch):
+    monkeypatch.setattr(model, "get_model", lambda: trained_model)
+    shot = {"x": x, "y": y, "period": "FirstHalf", "playType": "Penalty"}
+    normalized = model.validate_shot(shot)
+    assert (normalized["x"], normalized["y"]) == (88.5, 50.0)
+    expected = model.predict_goal_probability({**shot, "x": 88.5, "y": 50.0})
+    assert model.predict_goal_probability(shot) == expected
 
 
 def test_optional_groups_use_notebook_zero_fill(trained_model, monkeypatch):
@@ -132,11 +179,14 @@ def test_optional_groups_use_notebook_zero_fill(trained_model, monkeypatch):
         {"x": float("nan")},
         {"y": float("inf")},
         {"y": 101},
+        {"playType": "Penalty", "x": -1},
+        {"playType": "Penalty", "y": float("nan")},
         {"period": "ExtraTime"},
         {"bodyPart": ["LeftFoot", "Head"]},
         {"bodyPart": True},
         {"bodyPart": "Foot"},
         {"playType": "OpenPlay"},
+        {"playType": "FastBreak"},
         {"playType": ["RegularPlay", "Penalty"]},
         {"technique": "Volley"},
         {"technique": ["BicycleKick"]},
@@ -158,7 +208,17 @@ def test_invalid_shots_do_not_start_training(update, monkeypatch):
         model.predict_goal_probability({"x": 90, "y": 50, "period": "FirstHalf", **update})
 
 
-@pytest.mark.parametrize("shot", [None, [], {}, {"x": 90, "y": 50}])
+@pytest.mark.parametrize(
+    "shot",
+    [
+        None,
+        [],
+        {},
+        {"x": 90, "y": 50},
+        {"x": 88.5, "period": "FirstHalf", "playType": "Penalty"},
+        {"y": 50.0, "period": "FirstHalf", "playType": "Penalty"},
+    ],
+)
 def test_missing_or_non_object_shots_are_rejected(shot):
     with pytest.raises(model.InvalidShot):
         model.validate_shot(shot)
